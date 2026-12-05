@@ -349,6 +349,12 @@ body.is-city .brand span { display: none; }
 }
 .leaflet-control-attribution a { color: inherit !important; }
 
+/* OpenStreetMap tiles, toned down to sit quietly under the pins */
+.leaflet-tile-pane { filter: saturate(0.7) contrast(0.97) brightness(1.02); }
+@media (prefers-color-scheme: dark) {
+    .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55); }
+}
+
 /* Café pins */
 .pin-wrap { background: none; border: 0; }
 .pin {
@@ -633,6 +639,10 @@ body.is-city .brand span { display: none; }
 .site-footer a:hover { text-decoration: underline; }
 
 /* ---------- Café sheet ---------- */
+
+/* Pre-rendered café pages ship the sheet open for crawlers and no-JS
+   visitors; with JS it is re-opened as a modal, so hide the inline copy. */
+.js .sheet[open]:not(:modal) { display: none; }
 
 .sheet {
     width: min(560px, 100% - 32px);

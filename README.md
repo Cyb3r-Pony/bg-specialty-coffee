@@ -1,186 +1,136 @@
 # ☕ Bulgarian Specialty Cafés
 
-A beautiful, interactive web application showcasing specialty coffee shops across Bulgaria. Built with vanilla JavaScript, OpenStreetMap integration, and a warm, coffee-inspired design.
+Specialty coffee cafés across Bulgaria, hand-picked and on one map. Live at **[bg-specialty-coffee.xyz](https://bg-specialty-coffee.xyz)**.
 
-![Project Preview](images/site-images/preview.png)
+Built with plain HTML, CSS and JavaScript, Leaflet and OpenStreetMap. No frameworks, no API keys.
+
+![BG Specialty Coffee](images/site-images/og-image.jpg)
 
 ## 🌟 Features
 
-- **Interactive Maps**: OpenStreetMap integration showing all specialty cafes across Bulgaria
-- **City Navigation**: Browse cafes by city with dedicated city pages
-- **Detailed Cafe Information**: View photos, addresses, and working hours for each cafe
-- **Bilingual Support**: Toggle between English and Bulgarian languages
-- **Responsive Design**: Works seamlessly on desktop, tablet, and mobile devices
-- **Free & Open Source**: No API keys required, completely free to use and modify
-
+- **One map of every café**, plus a map per city
+- **A page for every city and café** (e.g. `/city/sofia/`), pre-rendered so search engines can index them and links work without JavaScript
+- **Search** by café name, street or city, in English or Bulgarian
+- **Café details** with photo, address, directions (Google Maps / Apple Maps) and a share link
+- **English / Bulgarian** toggle that remembers the choice
+- **Light and dark mode**, following the device setting
+- **Fast**: optimised WebP images, map code loaded only when the map comes into view, no web fonts
 
 ## 📁 Project Structure
 
 ```
-specialty-coffee-bulgaria/
-├── index.html          # Main HTML structure
-├── style.css           # All styling and responsive design
-├── app.js              # JavaScript logic and map functionality
-├── data.js             # Cafe data (easy to edit!)
-├── images/
-│   ├── cafes/          # Cafe photos
-│   └── site-images/    # Site assets (logos, icons, etc.)
-└── README.md           # This file
+bg-specialty-coffee/
+├── data.js               # Café data: edit this to add or change cafés
+├── template.html         # Page template: edit this, not index.html
+├── style.css             # All styling
+├── app.js                # Maps, search, navigation, language switch
+├── shared.js             # URL, title and image helpers used by app.js and the builder
+├── tools/
+│   ├── build.js          # Generates the pages and sitemap from template.html + data.js
+│   └── optimize-images.py# Makes the WebP copies in images/opt/
+├── images/               # Original photos (cities, cafés, site images)
+│   └── opt/              # Optimised WebP copies (generated)
+├── index.html            # Generated: home page
+├── 404.html              # Generated: fallback page
+├── city/                 # Generated: one page per city and café
+├── sitemap.xml           # Generated
+├── robots.txt
+└── CNAME                 # Custom domain for GitHub Pages
 ```
 
-## 🛠️ Technologies Used
+## ✏️ Adding or changing cafés
 
-- **HTML5** - Semantic markup
-- **CSS3** - Modern styling with gradients and animations
-- **Vanilla JavaScript** - No frameworks, pure JS
-- **Leaflet.js** - Interactive map library
-- **OpenStreetMap** - Free map tiles and data
+All café data is in `data.js`. After any change, run the two tools and commit everything, including the generated files:
 
-## 📦 Installation
+```bash
+python3 tools/optimize-images.py   # needs: pip install pillow
+node tools/build.js
+git add . && git commit -m "Add cafés in Ruse" && git push
+```
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yourusername/specialty-coffee-bulgaria.git
-   cd specialty-coffee-bulgaria
-   ```
+`node tools/build.js` warns you if a café photo has no optimised copy yet.
 
-2. **Open in browser**
-   - Simply open `index.html` in your web browser
-   - Or use a local server (recommended):
-     ```bash
-     # Using Python
-     python -m http.server 8000
-     
-     # Using Node.js
-     npx serve
-     
-     # Using VS Code Live Server extension
-     Right-click index.html → Open with Live Server
-     ```
+### Adding a café
 
-3. **View in browser**
-   - Navigate to `http://localhost:8000` (or the port your server uses)
-
-## ✏️ Adding Your Own Cafes
-
-The project is designed to be easy to customize! All cafe data is in `data.js`.
-
-### Adding a New Cafe
-
-1. Open `data.js`
-2. Find the city where you want to add the cafe
-3. Copy an existing cafe object and modify it:
+Copy an existing café object inside its city in `data.js`:
 
 ```javascript
 {
-    id: 9,                                    // Unique ID
-    name: 'Your Cafe Name',
-    address: 'Street Address, City',
-    coords: { lat: 42.1234, lng: 23.5678 },  // Get from OpenStreetMap
-    hours: 'Mon-Sun: 9:00-18:00',
-    image: 'images/cafes/your-cafe.jpg'      // Add photo to images/cafes/
-}
-```
-
-### Adding a New City
-
-```javascript
-newcity: {
-    name: 'New City',
+    id: 94,                                   // Unique across all cafés
+    name: 'Your Café Name',
+    address: 'ul. "Street" 1',
     coords: { lat: 42.1234, lng: 23.5678 },
-    image: 'images/cities/newcity.jpg',       // Optional city header image
-    cafes: [
-        // Add cafe objects here
-    ]
+    hours: 'To be announced',                 // Hidden on the site until filled in
+    image: 'images/sofia/your-cafe.jpg'
 }
 ```
 
-### Getting Coordinates
+The café's page address comes from its name, e.g. `/city/sofia/your-cafe-name/`. Branches of the same chain also get the street name added. Renaming a café changes its address, so avoid renaming once a café is live.
 
-1. Go to [OpenStreetMap](https://www.openstreetmap.org)
-2. Search for the cafe or address
-3. Right-click on the exact location
-4. Click "Show address"
-5. Copy coordinates from the URL: `#map=19/42.69500/23.32000`
-6. Use as: `lat: 42.69500, lng: 23.32000`
+### Adding a city
 
-## 🎨 Customization
+1. Add the city object to `data.js`:
+   ```javascript
+   newcity: {
+       name: 'New City',
+       coords: { lat: 42.1234, lng: 23.5678 },
+       cafes: [ /* café objects */ ]
+   }
+   ```
+2. Add its header photo to `images/cities/` and register it in `shared.js`:
+   - `CITY_IMAGES`: `newcity: 'new-city'` (the file name without extension)
+   - `CITY_NAMES_BG`: `'New City': 'Нов град'`
+3. Run the two tools above.
 
-### Changing Colors
+### Getting coordinates
 
-Edit `style.css` to modify the color scheme. The current palette uses warm coffee tones:
+1. Open the café on [OpenStreetMap](https://www.openstreetmap.org)
+2. Right-click the exact spot and choose "Show address"
+3. Copy the coordinates, e.g. `42.69500, 23.32000` → `lat: 42.69500, lng: 23.32000`
 
-- Primary: `#78350f` (Dark brown)
-- Secondary: `#92400e` (Medium brown)
-- Accent: `#d97706` (Amber)
-- Background: Gradient from `#fffbeb` to `#fef3c7`
+## 💻 Running locally
 
-### Adding Images
+The site uses root-relative links (`/style.css`, `/city/sofia/`), so serve it from the project folder rather than opening the file directly:
 
-- **Cafe photos**: Add to `images/cafes/` (recommended: 800x600px, under 500KB)
-- **City headers**: Add to `images/cities/` (recommended: 1200x400px)
-- **Site assets**: Add to `images/site-images/`
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+## 🔎 SEO
+
+- Every page has its own title, description, canonical URL, Open Graph and Twitter preview
+- Structured data (schema.org): `WebSite`, city `ItemList`s, `CafeOrCoffeeShop` with address and coordinates, and breadcrumbs
+- `sitemap.xml` lists every page with its image and is regenerated by `node tools/build.js`
+- Old `#/city/...` links redirect to the new addresses
+
+After a deploy, submit `https://bg-specialty-coffee.xyz/sitemap.xml` in [Google Search Console](https://search.google.com/search-console) and [Bing Webmaster Tools](https://www.bing.com/webmasters).
 
 ## 🌍 Deployment
 
-### GitHub Pages (Free Hosting)
-
-1. **Push to GitHub**
-   ```bash
-   git add .
-   git commit -m "Initial commit"
-   git push origin main
-   ```
-
-2. **Enable GitHub Pages**
-   - Go to repository Settings
-   - Navigate to Pages section
-   - Select "main" branch
-   - Click Save
-
-3. **Access your site**
-   - Your site will be live at: `https://yourusername.github.io/repo-name`
-
-### Alternative Hosting
-
-The project works with any static site host:
-- Netlify
-- Vercel
-- Cloudflare Pages
-- Firebase Hosting
-
-## 📱 Browser Support
-
-- ✅ Chrome/Edge (latest)
-- ✅ Firefox (latest)
-- ✅ Safari (latest)
-- ✅ Mobile browsers (iOS Safari, Chrome Mobile)
+Hosted on GitHub Pages from the `main` branch, with the custom domain in `CNAME`. Pushing to `main` publishes the site within a minute or two.
 
 ## 🤝 Contributing
 
-Contributions are welcome! If you'd like to add cafes or improve the project:
+Know a café that's missing? [Open an issue](https://github.com/Cyb3r-Pony/bg-specialty-coffee/issues) or send a pull request:
 
 1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/new-cafes`)
-3. Commit your changes (`git commit -m 'Add cafes in Ruse'`)
-4. Push to the branch (`git push origin feature/new-cafes`)
-5. Open a Pull Request
+2. Create a branch (`git checkout -b add-cafes-ruse`)
+3. Add the cafés and run the two tools
+4. Commit, push and open a pull request
 
 ## 📝 License
 
-This project is open source and available under the [MIT License](LICENSE).
+This project is open source and available under the MIT License.
 
 ## 🙏 Acknowledgments
 
-- Map tiles from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
-- Map functionality powered by [Leaflet.js](https://leafletjs.com/)
-- Coffee icons and imagery from various sources
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- Maps powered by [Leaflet](https://leafletjs.com/)
 
 ## 📧 Contact
 
-Have questions or suggestions? Feel free to:
-- Open an issue on GitHub
-- Contact: [pateO_Opate@proton.me]
+Questions or suggestions? Open an issue on GitHub or write to [pateO_Opate@proton.me](mailto:pateO_Opate@proton.me).
 
 ---
 

@@ -1,15 +1,23 @@
 /* ==========================================================
    BG Specialty Coffee — app
-   Hash routes:  #/            home
-                 #/city/sofia  city page
-                 #/city/sofia/3  city page with café #3 open
-   Café data lives in data.js (cafesData).
+   Routes:  /                           home
+            /city/sofia/                city page
+            /city/sofia/<cafe-slug>/    city page with that café open
+   Every route also exists as a pre-rendered page (tools/build.js),
+   so links work without JavaScript and search engines can index them.
+   Café data lives in data.js (cafesData); URL logic in shared.js.
    ========================================================== */
 
 (() => {
     'use strict';
 
     // ---------- Config ----------
+
+    const {
+        SITE_URL, CITY_NAMES_BG, HOURS_UNKNOWN, pageTitle,
+        indexCafes, cityPath, cafePath, cityImage, optimisedImage, originalImage
+    } = window.BGShared;
+    const FEATURED = new Set(window.BGShared.FEATURED);
 
     const BG_CENTER = [42.75, 25.3];
     const BG_ZOOM = 7;
@@ -21,33 +29,12 @@
         jsSri: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='
     };
 
+    // OpenStreetMap's own tiles: no API key. Dark mode is a CSS filter (style.css).
     const TILES = {
-        light: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     };
 
-    // City key -> image file name (without extension) in images/opt/cities[-sm]/
-    const CITY_IMAGES = {
-        sofia: 'sofia',
-        plovdiv: 'plovdiv',
-        varna: 'varna',
-        burgas: 'burgas',
-        bansko: 'bansko',
-        starazagora: 'stara-zagora',
-        ruse: 'ruse',
-        velikotarnovo: 'veliko-tarnovo',
-        pleven: 'pleven',
-        gabrovo: 'gabrovo',
-        vratza: 'vratza',
-        blagoevgrad: 'blagoevgrad',
-        gotsedelchev: 'gotse-delchev'
-    };
-
-    // Cities shown as wide tiles on large screens
-    const FEATURED = new Set(['sofia', 'plovdiv']);
-
-    const HOURS_UNKNOWN = 'To be announced';
 
     // ---------- Translations ----------
 
@@ -76,9 +63,7 @@
             'quote-home': 'Life is too demanding for mediocre coffee.',
             'quote-city': 'Coffee is simple. Excellence is not.',
             'suggest': 'Know a café we missed? Suggest it on GitHub.',
-            'map-credit': 'Map data © OpenStreetMap contributors, tiles © CARTO',
-            'title-home': 'Bulgarian Specialty Cafés',
-            'title-city': 'Specialty cafés in {city} · BG Specialty Coffee'
+            'map-credit': 'Map data © OpenStreetMap contributors'
         },
         bg: {
             'skip': 'Към съдържанието',
@@ -104,26 +89,8 @@
             'quote-home': 'Животът е твърде взискателен за посредствено кафе.',
             'quote-city': 'Кафето е просто. Съвършенството не е.',
             'suggest': 'Знаеш кафене, което липсва? Предложи го в GitHub.',
-            'map-credit': 'Картни данни © OpenStreetMap, карти © CARTO',
-            'title-home': 'Спешълти кафенета в България',
-            'title-city': 'Спешълти кафенета в {city} · Спешълти кафе БГ'
+            'map-credit': 'Картни данни © сътрудниците на OpenStreetMap'
         }
-    };
-
-    const CITY_NAMES_BG = {
-        'Sofia': 'София',
-        'Plovdiv': 'Пловдив',
-        'Varna': 'Варна',
-        'Burgas': 'Бургас',
-        'Bansko': 'Банско',
-        'Stara Zagora': 'Стара Загора',
-        'Ruse': 'Русе',
-        'Veliko Tarnovo': 'Велико Търново',
-        'Pleven': 'Плевен',
-        'Gabrovo': 'Габрово',
-        'Vratza': 'Враца',
-        'Blagoevgrad': 'Благоевград',
-        'Gotse Delchev': 'Гоце Делчев'
     };
 
     // ---------- Helpers ----------
@@ -136,7 +103,6 @@
     })[c]);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
 
     const storage = {
         get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -155,12 +121,6 @@
 
     const countLabel = (n) => `${n} ${t(n === 1 ? 'cafe-one' : 'cafe-many')}`;
 
-    // 'images/sofia/x.jpg' -> 'images/opt/sofia/x.webp' (optimised copy)
-    const optimisedImage = (path) =>
-        path ? path.replace(/^images\/(.+)\.(jpe?g|png|webp)$/i, 'images/opt/$1.webp') : '';
-
-    const cityImage = (key, small) =>
-        CITY_IMAGES[key] ? `images/opt/${small ? 'cities-sm' : 'cities'}/${CITY_IMAGES[key]}.webp` : '';
 
     const normalise = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -178,18 +138,13 @@
     // ---------- Data ----------
 
     function buildIndex() {
-        state.cafes = [];
-        for (const [cityKey, city] of Object.entries(cafesData)) {
-            city.cafes.forEach((cafe, index) => {
-                state.cafes.push({ ...cafe, cityKey, index });
-            });
-        }
+        state.cafes = indexCafes(cafesData);
     }
 
-    const findCafe = (cityKey, index) =>
-        state.cafes.find((c) => c.cityKey === cityKey && c.index === index) || null;
+    const findCafe = (cityKey, slug) =>
+        state.cafes.find((c) => c.cityKey === cityKey && c.slug === slug) || null;
 
-    const cafeHref = (cafe) => `#/city/${cafe.cityKey}/${cafe.index}`;
+    const cafeHref = cafePath;
 
     // ---------- Leaflet (loaded on demand) ----------
 
@@ -218,22 +173,12 @@
         return leafletPromise;
     }
 
-    const tileLayers = new Set();
-
     function addTiles(L, map) {
-        const layer = L.tileLayer(darkScheme.matches ? TILES.dark : TILES.light, {
+        L.tileLayer(TILES.url, {
             attribution: TILES.attribution,
-            subdomains: 'abcd',
-            maxZoom: 19,
-            detectRetina: false
+            maxZoom: 19
         }).addTo(map);
-        tileLayers.add(layer);
-        map.on('unload', () => tileLayers.delete(layer));
     }
-
-    darkScheme.addEventListener('change', () => {
-        tileLayers.forEach((layer) => layer.setUrl(darkScheme.matches ? TILES.dark : TILES.light));
-    });
 
     function addPin(L, map, cafe) {
         const icon = L.divIcon({
@@ -327,7 +272,7 @@
         return `
             <a class="cafe-card" href="${cafeHref(cafe)}" data-app-link>
                 <div class="cafe-card-media">
-                    <img src="${escapeHtml(optimisedImage(cafe.image))}" data-fallback="${escapeHtml(cafe.image)}" alt="${escapeHtml(cafe.name)}"
+                    <img src="${escapeHtml(optimisedImage(cafe.image))}" data-fallback="${escapeHtml(originalImage(cafe.image))}" alt="${escapeHtml(cafe.name)}"
                          loading="lazy" decoding="async" width="960" height="720">
                 </div>
                 <div class="cafe-card-body">
@@ -359,7 +304,7 @@
 
     function renderCityGrid() {
         const html = Object.entries(cafesData).map(([key, city]) => `
-            <a class="city-tile${FEATURED.has(key) ? ' city-tile--feature' : ''}" href="#/city/${key}" data-city="${key}" data-app-link>
+            <a class="city-tile${FEATURED.has(key) ? ' city-tile--feature' : ''}" href="${cityPath(key)}" data-city="${key}" data-app-link>
                 <img src="${cityImage(key, !FEATURED.has(key))}" alt="" loading="lazy" decoding="async">
                 <span class="city-tile-text">
                     <span class="city-tile-name">${escapeHtml(cityLabel(city))}</span>
@@ -412,9 +357,20 @@
     }
 
     function updateTitle() {
-        document.title = state.view === 'city'
-            ? t('title-city', { city: cityLabel(cafesData[state.cityKey]) })
-            : t('title-home');
+        const { cityKey, cafeSlug } = parsePath();
+        let title;
+        if (state.view === 'city' && cafesData[cityKey]) {
+            const cityCafes = state.cafes.filter((c) => c.cityKey === cityKey);
+            const cafe = cafeSlug ? findCafe(cityKey, cafeSlug) : null;
+            title = pageTitle({ lang: state.lang, city: cityLabel(cafesData[cityKey]), cafes: cityCafes, cafe });
+        } else {
+            title = pageTitle({ lang: state.lang, total: state.cafes.length });
+        }
+        document.title = title;
+
+        // Keep the canonical URL in step with in-app navigation
+        const canonical = document.querySelector('link[rel="canonical"]');
+        if (canonical) canonical.href = SITE_URL + location.pathname;
     }
 
     // ---------- Café sheet ----------
@@ -426,7 +382,7 @@
         const { lat, lng } = cafe.coords;
 
         const img = $('#sheetImg');
-        img.dataset.fallback = cafe.image;
+        img.dataset.fallback = originalImage(cafe.image);
         img.src = optimisedImage(cafe.image);
         img.alt = cafe.name;
 
@@ -468,7 +424,7 @@
         if (state.sheetFromApp) {
             history.back();
         } else {
-            history.replaceState(null, '', `#/city/${state.cityKey}`);
+            history.replaceState(null, '', cityPath(state.cityKey));
             route();
         }
     }
@@ -501,19 +457,29 @@
 
     // ---------- Routing ----------
 
-    function parseHash() {
-        const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    function parsePath(pathname = location.pathname) {
+        const parts = decodeURIComponent(pathname).split('/').filter(Boolean);
         if (parts[0] === 'city' && cafesData[parts[1]]) {
-            const index = parts[2] !== undefined ? Number(parts[2]) : null;
-            return { view: 'city', cityKey: parts[1], cafeIndex: Number.isInteger(index) ? index : null };
+            return { view: 'city', cityKey: parts[1], cafeSlug: parts[2] || null };
         }
-        return { view: 'home', cityKey: null, cafeIndex: null };
+        return { view: 'home', cityKey: null, cafeSlug: null };
     }
 
-    function navigate(hash, fromApp) {
-        state.sheetFromApp = Boolean(fromApp) && /\/\d+$/.test(hash);
-        if (location.hash === hash) { route(); return; }
-        location.hash = hash;
+    function navigate(path, fromApp) {
+        const target = parsePath(path);
+        state.sheetFromApp = Boolean(fromApp) && target.cafeSlug !== null;
+        if (location.pathname !== path) history.pushState(null, '', path);
+        route();
+    }
+
+    // Old links used hashes (#/city/sofia/3): move them to the real URL
+    function migrateLegacyHash() {
+        const m = location.hash.match(/^#\/city\/([^/]+)(?:\/(\d+))?/);
+        if (!m || !cafesData[m[1]]) return;
+        const cafe = m[2] !== undefined
+            ? state.cafes.find((c) => c.cityKey === m[1] && c.index === Number(m[2]))
+            : null;
+        history.replaceState(null, '', cafe ? cafePath(cafe) : cityPath(m[1]));
     }
 
     function setView(next) {
@@ -546,11 +512,11 @@
     }
 
     function route() {
-        const next = parseHash();
+        const next = parsePath();
         const viewChanges = next.view !== state.view || next.cityKey !== state.cityKey;
 
         // A café sheet only makes sense on its city page
-        if (next.cafeIndex === null) closeSheetUi();
+        if (next.cafeSlug === null) closeSheetUi();
 
         if (viewChanges) {
             const fromKey = state.cityKey;
@@ -586,25 +552,29 @@
             }
         }
 
-        if (next.cafeIndex !== null) {
-            const cafe = findCafe(next.cityKey, next.cafeIndex);
+        if (next.cafeSlug !== null) {
+            const cafe = findCafe(next.cityKey, next.cafeSlug);
             if (cafe) openSheet(cafe);
-            else history.replaceState(null, '', `#/city/${next.cityKey}`);
+            else history.replaceState(null, '', cityPath(next.cityKey));
         }
+        updateTitle();
     }
 
     // In-app links: remember that the sheet was opened from inside the app,
     // so closing it can step back in history instead of stacking entries.
     document.addEventListener('click', (e) => {
-        const link = e.target.closest('a[data-app-link], .brand, .nav-back');
-        if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        const link = e.target.closest('a[data-app-link]');
+        if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
         const href = link.getAttribute('href');
-        if (!href || !href.startsWith('#')) return;
+        if (!href || !href.startsWith('/')) return;
         e.preventDefault();
-        navigate(href === '#/' && location.hash === '' ? '#/' : href, true);
+        navigate(href, true);
     });
 
-    window.addEventListener('hashchange', route);
+    window.addEventListener('popstate', () => {
+        state.sheetFromApp = false;
+        route();
+    });
 
     // If an optimised copy is missing (new photo not yet run through
     // tools/optimize-images.py), fall back to the original file once.
@@ -624,8 +594,8 @@
         storage.set('lang', lang);
         renderAll();
         if (sheet.open) {
-            const { cityKey, cafeIndex } = parseHash();
-            const cafe = findCafe(cityKey, cafeIndex);
+            const { cityKey, cafeSlug } = parsePath();
+            const cafe = findCafe(cityKey, cafeSlug);
             if (cafe) fillSheet(cafe);
         }
     }
@@ -658,8 +628,14 @@
     });
 
     function init() {
-        if (typeof cafesData === 'undefined') return;
+        if (typeof cafesData === 'undefined' || !window.BGShared) return;
         buildIndex();
+        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+        migrateLegacyHash();
+
+        // A pre-rendered café page ships its sheet open (non-modal) so the
+        // details are in the HTML; reopen it as a proper modal.
+        if (sheet.open) sheet.close();
 
         const saved = storage.get('lang');
         state.lang = I18N[saved] ? saved

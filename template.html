@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{{head}}
+    <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light dark">
+
+    <link rel="icon" type="image/png" href="/images/site-images/favicon-latte.png">
+    <link rel="apple-touch-icon" href="/images/site-images/favicon-latte.png">
+
+    <!-- Map assets are loaded on demand; warm up the connections early -->
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/data.js" defer></script>
+    <script src="/shared.js" defer></script>
+    <script src="/app.js" defer></script>
+</head>
+<body class="{{bodyClass}}">
+    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+    <header class="nav" id="nav">
+        <div class="nav-inner">
+            <a href="/" class="brand" aria-label="BG Specialty Coffee, home" data-app-link>
+                <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+                    <ellipse cx="16" cy="16" rx="9.5" ry="13" transform="rotate(28 16 16)" />
+                    <path d="M11.2 6.6c5.2 5.4 4.4 13.4 9.6 18.8" />
+                </svg>
+                <span data-i18n="brand">BG Specialty Coffee</span>
+            </a>
+
+            <a href="/" class="nav-back" id="navBack" data-app-link{{navBackHidden}}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                <span data-i18n="all-cities">All cities</span>
+            </a>
+
+            <div class="segmented" role="group" aria-label="Language">
+                <button type="button" data-lang="en" aria-pressed="true">EN</button>
+                <button type="button" data-lang="bg" aria-pressed="false">BG</button>
+                <span class="segmented-thumb" aria-hidden="true"></span>
+            </div>
+        </div>
+    </header>
+
+    <main id="main">
+        <!-- Home -->
+        <div class="view" id="homeView"{{homeHidden}}>
+            <section class="hero">
+                <h1 class="hero-title">
+                    <span class="line"><span data-i18n="hero-1">Good coffee,</span></span>
+                    <span class="line"><span data-i18n="hero-2">all over Bulgaria.</span></span>
+                </h1>
+                <p class="hero-sub" id="heroSub">{{heroSub}}</p>
+            </section>
+
+            <section class="map-stage" aria-label="Map of all cafés">
+                <div class="map-frame">
+                    <div id="mainMap" class="map"></div>
+                    <button type="button" class="map-btn" id="resetMainMap" data-i18n="show-all">Show all</button>
+                </div>
+            </section>
+
+            <section class="wrap cities" id="cities">
+                <div class="section-head">
+                    <h2 data-i18n="explore">Explore by city</h2>
+                    <label class="search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+                        <input type="search" id="search" autocomplete="off" spellcheck="false"
+                               data-i18n-placeholder="search" placeholder="Search cafés, streets or cities"
+                               aria-label="Search cafés, streets or cities">
+                    </label>
+                </div>
+
+                <nav id="cityGrid" class="city-grid" aria-label="Cities">{{cityGrid}}</nav>
+                <div id="searchResults" class="search-results" hidden aria-live="polite"></div>
+            </section>
+
+            <footer class="closing wrap">
+                <p class="closing-quote" data-i18n="quote-home">Life is too demanding for mediocre coffee.</p>
+            </footer>
+        </div>
+
+        <!-- City -->
+        <div class="view" id="cityView"{{cityHidden}}>
+            <section class="city-hero">
+                <img id="cityHeroImg" class="city-hero-img" src="{{cityHeroSrc}}" alt="{{cityHeroAlt}}" fetchpriority="high" width="1800" height="1012">
+                <div class="city-hero-text wrap">
+                    <h1 id="cityName">{{cityName}}</h1>
+                    <p id="cityCount">{{cityCount}}</p>
+                </div>
+            </section>
+
+            <section class="wrap city-body">
+                <div class="map-frame map-frame--city">
+                    <div id="cityMap" class="map"></div>
+                    <button type="button" class="map-btn" id="resetCityMap" data-i18n="show-all">Show all</button>
+                </div>
+
+                <h2 class="city-list-title" id="cityListTitle">{{cityListTitle}}</h2>
+                <div id="cafeGrid" class="cafe-grid">{{cafeGrid}}</div>
+            </section>
+
+            <footer class="closing wrap">
+                <p class="closing-quote" data-i18n="quote-city">Coffee is simple. Excellence is not.</p>
+            </footer>
+        </div>
+    </main>
+
+    <footer class="site-footer wrap">
+        <p>
+            <a href="https://github.com/Cyb3r-Pony/bg-specialty-coffee/issues" target="_blank" rel="noopener" data-i18n="suggest">Know a café we missed? Suggest it on GitHub.</a>
+        </p>
+        <p class="muted">© <span id="year">{{year}}</span> BG Specialty Coffee · <span data-i18n="map-credit">Map data © OpenStreetMap contributors</span></p>
+    </footer>
+
+    <!-- Café detail sheet -->
+    <dialog id="cafeSheet" class="sheet" aria-labelledby="sheetName"{{sheetOpen}}>
+        <div class="sheet-media">
+            <img id="sheetImg" src="{{sheetImg}}" alt="{{sheetImgAlt}}">
+            <button type="button" class="sheet-close" id="sheetClose" data-i18n-aria="close" aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+        </div>
+        <div class="sheet-body">
+            <p class="sheet-city" id="sheetCity">{{sheetCity}}</p>
+            <h2 id="sheetName">{{sheetName}}</h2>
+            <dl class="sheet-facts">
+                <div>
+                    <dt data-i18n="address">Address</dt>
+                    <dd id="sheetAddress">{{sheetAddress}}</dd>
+                </div>
+                <div id="sheetHoursRow"{{sheetHoursHidden}}>
+                    <dt data-i18n="hours">Hours</dt>
+                    <dd id="sheetHours">{{sheetHours}}</dd>
+                </div>
+            </dl>
+            <div class="sheet-actions">
+                <a id="sheetDirections" class="btn btn-primary" href="{{directions}}" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
+                <a id="sheetApple" class="btn btn-secondary" href="{{appleMaps}}" target="_blank" rel="noopener" data-i18n="apple-maps">Open in Apple Maps</a>
+                <button type="button" id="sheetShare" class="btn btn-ghost" data-i18n="share">Share</button>
+            </div>
+        </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
