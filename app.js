@@ -58,7 +58,10 @@
             'directions': 'Get directions',
             'apple-maps': 'Open in Apple Maps',
             'share': 'Share',
+            'copy-link': 'Copy link',
             'copied': 'Link copied',
+            'copy-failed': 'Couldn’t copy. Copy the address from the address bar.',
+            'map-failed': 'The map couldn’t load. Check your connection and reload the page.',
             'close': 'Close',
             'quote-home': 'Life is too demanding for mediocre coffee.',
             'quote-city': 'Coffee is simple. Excellence is not.',
@@ -84,7 +87,10 @@
             'directions': 'Упътване',
             'apple-maps': 'Отвори в Apple Maps',
             'share': 'Сподели',
+            'copy-link': 'Копирай връзката',
             'copied': 'Връзката е копирана',
+            'copy-failed': 'Не успяхме да копираме. Копирай адреса от адресната лента.',
+            'map-failed': 'Картата не се зареди. Провери връзката и презареди страницата.',
             'close': 'Затвори',
             'quote-home': 'Животът е твърде взискателен за посредствено кафе.',
             'quote-city': 'Кафето е просто. Съвършенството не е.',
@@ -122,7 +128,7 @@
     const countLabel = (n) => `${n} ${t(n === 1 ? 'cafe-one' : 'cafe-many')}`;
 
 
-    const normalise = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const normalise = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
     // ---------- State ----------
 
@@ -219,6 +225,14 @@
         return map;
     }
 
+    function showMapError(el) {
+        if (el.querySelector('.map-error')) return;
+        const p = document.createElement('p');
+        p.className = 'map-error';
+        p.textContent = t('map-failed');
+        el.appendChild(p);
+    }
+
     // Main map: created when it nears the viewport
     let mainMap = null;
 
@@ -229,7 +243,7 @@
             mainMap = createMap(L, el);
             mainMap.setView(BG_CENTER, BG_ZOOM);
             state.cafes.forEach((cafe) => addPin(L, mainMap, cafe));
-        }).catch(console.error);
+        }).catch(() => showMapError(el));
 
         if ('IntersectionObserver' in window) {
             const io = new IntersectionObserver((entries) => {
@@ -262,7 +276,7 @@
             cityMap = createMap(L, $('#cityMap'));
             fitCity(cityMap, city);
             state.cafes.filter((c) => c.cityKey === cityKey).forEach((cafe) => addPin(L, cityMap, cafe));
-        }).catch(console.error);
+        }).catch(() => showMapError($('#cityMap')));
     }
 
     // ---------- Rendering ----------
@@ -398,25 +412,40 @@
         $('#sheetApple').href = `https://maps.apple.com/?daddr=${lat},${lng}&q=${encodeURIComponent(cafe.name)}`;
     }
 
+    let closeTimer = 0;
+
+    function finishClose() {
+        clearTimeout(closeTimer);
+        sheet.removeEventListener('animationend', onCloseAnimationEnd);
+        sheet.classList.remove('is-closing');
+        if (sheet.open) sheet.close();
+    }
+
+    function onCloseAnimationEnd(e) {
+        if (e.target === sheet) finishClose();
+    }
+
     function openSheet(cafe) {
-        fillSheet(cafe);
-        if (!sheet.open) {
+        // Opening while the previous close animation runs: cancel that close
+        if (sheet.classList.contains('is-closing')) {
+            clearTimeout(closeTimer);
+            sheet.removeEventListener('animationend', onCloseAnimationEnd);
             sheet.classList.remove('is-closing');
+        }
+        fillSheet(cafe);
+        resetShareButton();
+        if (!sheet.open) {
             sheet.showModal();
             sheet.scrollTop = 0;
         }
     }
 
     function closeSheetUi() {
-        if (!sheet.open) return;
-        if (reducedMotion.matches) { sheet.close(); return; }
+        if (!sheet.open || sheet.classList.contains('is-closing')) return;
+        if (reducedMotion.matches) { finishClose(); return; }
         sheet.classList.add('is-closing');
-        const done = () => {
-            sheet.classList.remove('is-closing');
-            sheet.close();
-        };
-        sheet.addEventListener('animationend', done, { once: true });
-        setTimeout(() => { if (sheet.classList.contains('is-closing')) done(); }, 400);
+        sheet.addEventListener('animationend', onCloseAnimationEnd);
+        closeTimer = setTimeout(finishClose, 400); // in case animationend never fires
     }
 
     // Closing the sheet = going back to the city route
@@ -433,32 +462,75 @@
     sheet.addEventListener('click', (e) => { if (e.target === sheet) dismissSheet(); });
     $('#sheetClose').addEventListener('click', dismissSheet);
 
-    $('#sheetShare').addEventListener('click', async () => {
-        const url = location.href;
-        const title = $('#sheetName').textContent;
-        if (navigator.share) {
-            try { await navigator.share({ title, url }); } catch { /* cancelled */ }
-            return;
-        }
-        try {
-            await navigator.clipboard.writeText(url);
-            toast(t('copied'));
-        } catch { /* clipboard blocked */ }
-    });
+    // ---------- Share ----------
 
-    let toastTimer = 0;
-    function toast(message) {
-        const el = $('#toast');
-        el.textContent = message;
-        el.classList.add('is-visible');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2200);
+    // Phones and tablets get the system share sheet; desktops copy the link,
+    // which is what people expect there (and works in every browser).
+    const usesShareSheet = () =>
+        typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+    const shareBtn = $('#sheetShare');
+    let shareTimer = 0;
+
+    function resetShareButton() {
+        clearTimeout(shareTimer);
+        shareBtn.textContent = t(usesShareSheet() ? 'share' : 'copy-link');
+        shareBtn.classList.remove('is-done');
+        $('#sheetStatus').textContent = '';
     }
+
+    function confirmShare(message, ok) {
+        shareBtn.textContent = ok ? t('copied') : t('copy-link');
+        shareBtn.classList.toggle('is-done', ok);
+        $('#sheetStatus').textContent = message;   // announced by screen readers
+        clearTimeout(shareTimer);
+        shareTimer = setTimeout(resetShareButton, ok ? 2200 : 5000);
+    }
+
+    async function copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // Older browsers / denied permission. The textarea has to live inside
+            // the open dialog: everything outside a modal dialog is inert.
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.className = 'sr-only';
+            sheet.appendChild(area);
+            area.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch { ok = false; }
+            area.remove();
+            return ok;
+        }
+    }
+
+    shareBtn.addEventListener('click', async () => {
+        const url = location.origin + location.pathname;
+        const data = { title: $('#sheetName').textContent, text: $('#sheetCity').textContent, url };
+
+        if (usesShareSheet() && (!navigator.canShare || navigator.canShare(data))) {
+            try {
+                await navigator.share(data);
+                return;
+            } catch (err) {
+                if (err && err.name === 'AbortError') return; // closed the share sheet
+                // Otherwise fall through and copy the link instead
+            }
+        }
+
+        const ok = await copyText(url);
+        confirmShare(t(ok ? 'copied' : 'copy-failed'), ok);
+    });
 
     // ---------- Routing ----------
 
     function parsePath(pathname = location.pathname) {
-        const parts = decodeURIComponent(pathname).split('/').filter(Boolean);
+        let decoded = pathname;
+        try { decoded = decodeURIComponent(pathname); } catch { /* malformed %-escape: use as is */ }
+        const parts = decoded.split('/').filter(Boolean);
         if (parts[0] === 'city' && cafesData[parts[1]]) {
             return { view: 'city', cityKey: parts[1], cafeSlug: parts[2] || null };
         }
@@ -514,50 +586,70 @@
     function route() {
         const next = parsePath();
         const viewChanges = next.view !== state.view || next.cityKey !== state.cityKey;
+        const firstRender = state.view === null;
 
         // A café sheet only makes sense on its city page
         if (next.cafeSlug === null) closeSheetUi();
 
-        if (viewChanges) {
-            const fromKey = state.cityKey;
-            const tile = (key) => key && $(`.city-tile[data-city="${key}"] img`);
-            const canAnimate = document.startViewTransition && !reducedMotion.matches && state.view !== null;
-
-            if (canAnimate) {
-                // Morph the tapped city tile into the city hero, and back again
-                const outgoing = next.view === 'city' ? tile(next.cityKey) : null;
-                if (outgoing) outgoing.style.viewTransitionName = 'city-hero';
-
-                const vt = document.startViewTransition(() => {
-                    if (outgoing) outgoing.style.viewTransitionName = '';
-                    setView(next);
-                    if (next.view === 'home') {
-                        const incoming = tile(fromKey);
-                        if (incoming) incoming.style.viewTransitionName = 'city-hero';
-                        $('#cityHeroImg').style.viewTransitionName = 'none';
-                    }
-                });
-                vt.finished.finally(() => {
-                    $$('.city-tile img').forEach((img) => { img.style.viewTransitionName = ''; });
-                    $('#cityHeroImg').style.viewTransitionName = '';
-                });
-            } else {
-                setView(next);
-                const view = next.view === 'city' ? $('#cityView') : $('#homeView');
-                if (state.view !== null && !reducedMotion.matches) {
-                    view.classList.remove('is-entering');
-                    void view.offsetWidth;
-                    view.classList.add('is-entering');
-                }
+        // Runs once the new view is in the DOM (after a view transition's update)
+        const afterViewChange = () => {
+            if (next.cafeSlug !== null) {
+                const cafe = findCafe(next.cityKey, next.cafeSlug);
+                if (cafe) openSheet(cafe);
+                else history.replaceState(null, '', cityPath(next.cityKey));
             }
-        }
+            updateTitle();
+            if (viewChanges && !firstRender && next.cafeSlug === null) moveFocus(next);
+        };
 
-        if (next.cafeSlug !== null) {
-            const cafe = findCafe(next.cityKey, next.cafeSlug);
-            if (cafe) openSheet(cafe);
-            else history.replaceState(null, '', cityPath(next.cityKey));
+        if (!viewChanges) { afterViewChange(); return; }
+
+        const fromKey = state.cityKey;
+        const tile = (key) => key && $(`.city-tile[data-city="${key}"] img`);
+        const canAnimate = document.startViewTransition && !reducedMotion.matches && !firstRender;
+
+        if (canAnimate) {
+            // Morph the tapped city tile into the city hero, and back again
+            const outgoing = next.view === 'city' ? tile(next.cityKey) : null;
+            if (outgoing) outgoing.style.viewTransitionName = 'city-hero';
+
+            const vt = document.startViewTransition(() => {
+                if (outgoing) outgoing.style.viewTransitionName = '';
+                setView(next);
+                if (next.view === 'home') {
+                    const incoming = tile(fromKey);
+                    if (incoming) incoming.style.viewTransitionName = 'city-hero';
+                    $('#cityHeroImg').style.viewTransitionName = 'none';
+                }
+            });
+            vt.updateCallbackDone.then(afterViewChange, afterViewChange);
+            vt.finished.finally(() => {
+                $$('.city-tile img').forEach((img) => { img.style.viewTransitionName = ''; });
+                $('#cityHeroImg').style.viewTransitionName = '';
+            });
+        } else {
+            setView(next);
+            if (!firstRender && !reducedMotion.matches) {
+                const view = next.view === 'city' ? $('#cityView') : $('#homeView');
+                view.classList.remove('is-entering');
+                void view.offsetWidth;
+                view.classList.add('is-entering');
+            }
+            afterViewChange();
         }
-        updateTitle();
+    }
+
+    // After in-app navigation, put keyboard focus somewhere sensible:
+    // the city heading, or back on the tile of the city you came from.
+    let lastCityKey = null;
+    function moveFocus(next) {
+        if (next.view === 'city') {
+            lastCityKey = next.cityKey;
+            $('#cityName').focus({ preventScroll: true });
+        } else {
+            const back = lastCityKey && $(`.city-tile[data-city="${lastCityKey}"]`);
+            if (back) back.focus({ preventScroll: true });
+        }
     }
 
     // In-app links: remember that the sheet was opened from inside the app,
@@ -597,6 +689,7 @@
             const { cityKey, cafeSlug } = parsePath();
             const cafe = findCafe(cityKey, cafeSlug);
             if (cafe) fillSheet(cafe);
+            resetShareButton();
         }
     }
 

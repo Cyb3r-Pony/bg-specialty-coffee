@@ -31,7 +31,7 @@
 
     <!-- Map assets are loaded on demand; warm up the connections early -->
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
-    <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+    <link rel="preconnect" href="https://tile.openstreetmap.org">
 
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="/style.css">
@@ -69,10 +69,10 @@
         <!-- Home -->
         <div class="view" id="homeView" hidden>
             <section class="hero">
-                <h1 class="hero-title">
+                <h2 class="hero-title">
                     <span class="line"><span data-i18n="hero-1">Good coffee,</span></span>
                     <span class="line"><span data-i18n="hero-2">all over Bulgaria.</span></span>
-                </h1>
+                </h2>
                 <p class="hero-sub" id="heroSub"><strong>93 specialty cafés</strong> in 13 cities, hand-picked and on one map.</p>
             </section>
 
@@ -200,7 +200,7 @@
             <section class="city-hero">
                 <img id="cityHeroImg" class="city-hero-img" src="/images/opt/cities/gabrovo.webp" alt="Gabrovo, Bulgaria" fetchpriority="high" width="1800" height="1012">
                 <div class="city-hero-text wrap">
-                    <h1 id="cityName">Gabrovo</h1>
+                    <h1 id="cityName" class="city-title" tabindex="-1">Gabrovo</h1>
                     <p id="cityCount">1 specialty café</p>
                 </div>
             </section>
@@ -263,11 +263,10 @@
             <div class="sheet-actions">
                 <a id="sheetDirections" class="btn btn-primary" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
                 <a id="sheetApple" class="btn btn-secondary" target="_blank" rel="noopener" data-i18n="apple-maps">Open in Apple Maps</a>
-                <button type="button" id="sheetShare" class="btn btn-ghost" data-i18n="share">Share</button>
+                <button type="button" id="sheetShare" class="btn btn-ghost">Share</button>
             </div>
+            <p class="sr-only" id="sheetStatus" role="status" aria-live="polite"></p>
         </div>
     </dialog>
-
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

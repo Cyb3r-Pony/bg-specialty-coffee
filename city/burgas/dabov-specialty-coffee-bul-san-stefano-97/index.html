@@ -31,7 +31,7 @@
 
     <!-- Map assets are loaded on demand; warm up the connections early -->
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
-    <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+    <link rel="preconnect" href="https://tile.openstreetmap.org">
 
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="/style.css">
@@ -69,10 +69,10 @@
         <!-- Home -->
         <div class="view" id="homeView" hidden>
             <section class="hero">
-                <h1 class="hero-title">
+                <h2 class="hero-title">
                     <span class="line"><span data-i18n="hero-1">Good coffee,</span></span>
                     <span class="line"><span data-i18n="hero-2">all over Bulgaria.</span></span>
-                </h1>
+                </h2>
                 <p class="hero-sub" id="heroSub"><strong>93 specialty cafés</strong> in 13 cities, hand-picked and on one map.</p>
             </section>
 
@@ -200,7 +200,7 @@
             <section class="city-hero">
                 <img id="cityHeroImg" class="city-hero-img" src="/images/opt/cities/burgas.webp" alt="Burgas, Bulgaria" fetchpriority="high" width="1800" height="1012">
                 <div class="city-hero-text wrap">
-                    <h1 id="cityName">Burgas</h1>
+                    <h1 id="cityName" class="city-title" tabindex="-1">Burgas</h1>
                     <p id="cityCount">10 specialty cafés</p>
                 </div>
             </section>
@@ -332,7 +332,7 @@
     <!-- Café detail sheet -->
     <dialog id="cafeSheet" class="sheet" aria-labelledby="sheetName" open>
         <div class="sheet-media">
-            <img id="sheetImg" src="/images/opt/burgas/dabov-san-stefano.webp" alt="DABOV Specialty Coffee">
+            <img id="sheetImg" src="/images/opt/burgas/dabov-san-stefano.webp" data-fallback="/images/burgas/dabov-san-stefano.png" alt="DABOV Specialty Coffee">
             <button type="button" class="sheet-close" id="sheetClose" data-i18n-aria="close" aria-label="Close">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -353,11 +353,10 @@
             <div class="sheet-actions">
                 <a id="sheetDirections" class="btn btn-primary" href="https://www.google.com/maps/dir/?api=1&amp;destination=42.502380309,27.467811784" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
                 <a id="sheetApple" class="btn btn-secondary" href="https://maps.apple.com/?daddr=42.502380309,27.467811784&amp;q=DABOV%20Specialty%20Coffee" target="_blank" rel="noopener" data-i18n="apple-maps">Open in Apple Maps</a>
-                <button type="button" id="sheetShare" class="btn btn-ghost" data-i18n="share">Share</button>
+                <button type="button" id="sheetShare" class="btn btn-ghost">Share</button>
             </div>
+            <p class="sr-only" id="sheetStatus" role="status" aria-live="polite"></p>
         </div>
     </dialog>
-
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

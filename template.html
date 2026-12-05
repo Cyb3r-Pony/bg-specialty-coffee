@@ -13,7 +13,7 @@
 
     <!-- Map assets are loaded on demand; warm up the connections early -->
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
-    <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+    <link rel="preconnect" href="https://tile.openstreetmap.org">
 
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="/style.css">
@@ -51,10 +51,10 @@
         <!-- Home -->
         <div class="view" id="homeView"{{homeHidden}}>
             <section class="hero">
-                <h1 class="hero-title">
+                <{{heroTag}} class="hero-title">
                     <span class="line"><span data-i18n="hero-1">Good coffee,</span></span>
                     <span class="line"><span data-i18n="hero-2">all over Bulgaria.</span></span>
-                </h1>
+                </{{heroTag}}>
                 <p class="hero-sub" id="heroSub">{{heroSub}}</p>
             </section>
 
@@ -90,7 +90,7 @@
             <section class="city-hero">
                 <img id="cityHeroImg" class="city-hero-img" src="{{cityHeroSrc}}" alt="{{cityHeroAlt}}" fetchpriority="high" width="1800" height="1012">
                 <div class="city-hero-text wrap">
-                    <h1 id="cityName">{{cityName}}</h1>
+                    <{{cityTag}} id="cityName" class="city-title" tabindex="-1">{{cityName}}</{{cityTag}}>
                     <p id="cityCount">{{cityCount}}</p>
                 </div>
             </section>
@@ -121,7 +121,7 @@
     <!-- Café detail sheet -->
     <dialog id="cafeSheet" class="sheet" aria-labelledby="sheetName"{{sheetOpen}}>
         <div class="sheet-media">
-            <img id="sheetImg" src="{{sheetImg}}" alt="{{sheetImgAlt}}">
+            <img id="sheetImg" src="{{sheetImg}}" data-fallback="{{sheetImgFallback}}" alt="{{sheetImgAlt}}">
             <button type="button" class="sheet-close" id="sheetClose" data-i18n-aria="close" aria-label="Close">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -142,11 +142,10 @@
             <div class="sheet-actions">
                 <a id="sheetDirections" class="btn btn-primary" href="{{directions}}" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
                 <a id="sheetApple" class="btn btn-secondary" href="{{appleMaps}}" target="_blank" rel="noopener" data-i18n="apple-maps">Open in Apple Maps</a>
-                <button type="button" id="sheetShare" class="btn btn-ghost" data-i18n="share">Share</button>
+                <button type="button" id="sheetShare" class="btn btn-ghost">Share</button>
             </div>
+            <p class="sr-only" id="sheetStatus" role="status" aria-live="polite"></p>
         </div>
     </dialog>
-
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

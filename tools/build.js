@@ -36,7 +36,12 @@ const cafes = indexCafes(cafesData);
 const cityKeys = Object.keys(cafesData);
 
 const template = fs.readFileSync(path.join(ROOT, 'template.html'), 'utf8');
-const today = new Date().toISOString().slice(0, 10);
+
+// Sitemap <lastmod>: when the content last changed (data or template),
+// not the build time, so search engines can trust it.
+const lastChanged = Math.max(...['data.js', 'template.html', 'shared.js']
+    .map((f) => fs.statSync(path.join(ROOT, f)).mtimeMs));
+const lastmod = new Date(lastChanged).toISOString().slice(0, 10);
 const year = new Date().getFullYear();
 
 const BRAND = 'BG Specialty Coffee';
@@ -161,19 +166,28 @@ function render(values) {
 }
 
 const EMPTY_CITY = {
-    cityHidden: ' hidden', cityHeroSrc: null, cityHeroAlt: '', cityName: '', cityCount: '',
+    cityTag: 'h2', cityHidden: ' hidden', cityHeroSrc: null, cityHeroAlt: '', cityName: '', cityCount: '',
     cityListTitle: '', cafeGrid: ''
 };
 const EMPTY_SHEET = {
-    sheetOpen: '', sheetImg: null, sheetImgAlt: '', sheetCity: '', sheetName: '', sheetAddress: '',
+    sheetOpen: '', sheetImg: null, sheetImgFallback: null, sheetImgAlt: '', sheetCity: '', sheetName: '', sheetAddress: '',
     sheetHoursHidden: ' hidden', sheetHours: '', directions: null, appleMaps: null
 };
 
 const HOME_COMMON = {
     year,
+    heroTag: 'h2',   // the home headline is only the page's <h1> on the home page
     heroSub: `<strong>${cafes.length} specialty cafés</strong> in ${cityKeys.length} cities, hand-picked and on one map.`,
     cityGrid: cityKeys.map(cityTileHtml).join('') + '\n            '
 };
+
+// Start from a clean city/ folder so renamed or removed cafés don't leave
+// stale pages behind (only generated pages live there).
+try {
+    fs.rmSync(path.join(ROOT, 'city'), { recursive: true, force: true });
+} catch (err) {
+    console.warn(`Couldn't clear city/ (${err.code}); stale pages may remain.`);
+}
 
 function write(relPath, html) {
     const file = path.join(ROOT, relPath);
@@ -220,7 +234,7 @@ const sitemap = [];
     };
     const values = {
         head: headHtml(head), bodyClass: '', navBackHidden: ' hidden', homeHidden: '',
-        ...HOME_COMMON, ...EMPTY_CITY, ...EMPTY_SHEET
+        ...HOME_COMMON, heroTag: 'h1', ...EMPTY_CITY, ...EMPTY_SHEET
     };
     write('index.html', render(values));
     sitemap.push({ loc: '/', priority: '1.0', images: [] });
@@ -243,9 +257,10 @@ for (const key of cityKeys) {
     const cityValues = {
         bodyClass: 'is-city', navBackHidden: '', homeHidden: ' hidden',
         ...HOME_COMMON,
+        cityTag: 'h1',
         cityHidden: '',
         cityHeroSrc: heroImg,
-        cityHeroAlt: `${city.name}, Bulgaria`,
+        cityHeroAlt: esc(`${city.name}, Bulgaria`),
         cityName: esc(city.name),
         cityCount: countLabel(n),
         cityListTitle: `Cafés in ${esc(city.name)}`,
@@ -314,6 +329,7 @@ for (const key of cityKeys) {
             head: headHtml(cafeHead), ...cityValues,
             sheetOpen: ' open',
             sheetImg: optimisedImage(cafe.image),
+            sheetImgFallback: esc(originalImage(cafe.image)),
             sheetImgAlt: esc(cafe.name),
             sheetCity: esc(city.name),
             sheetName: esc(cafe.name),
@@ -335,7 +351,7 @@ const xml = [
     ...sitemap.map(({ loc, priority, images }) => [
         '  <url>',
         `    <loc>${esc(abs(loc))}</loc>`,
-        `    <lastmod>${today}</lastmod>`,
+        `    <lastmod>${lastmod}</lastmod>`,
         `    <priority>${priority}</priority>`,
         ...images.filter(Boolean).map((img) => `    <image:image><image:loc>${esc(abs(encodeURI(img)))}</image:loc></image:image>`),
         '  </url>'
