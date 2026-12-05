@@ -2,117 +2,154 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Bulgarian Specialty Cafés</title>
+    <meta name="description" content="Specialty coffee cafés across Bulgaria, hand-picked and mapped: Sofia, Plovdiv, Varna, Burgas and more.">
+    <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light dark">
+
     <link rel="icon" type="image/png" href="images/site-images/favicon-latte.png">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="apple-touch-icon" href="images/site-images/favicon-latte.png">
+
+    <!-- Map assets are loaded on demand; warm up the connections early -->
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin>
+
     <link rel="stylesheet" href="style.css">
+    <script src="data.js" defer></script>
+    <script src="app.js" defer></script>
 </head>
 <body>
-    <!-- Language Toggle -->
-    <button id="langToggle" class="lang-toggle">
-        <span id="langText">BG</span>
-    </button>
+    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
 
-    <!-- Main Page -->
-    <div id="mainPage" class="page">
-        <div class="container">
-            <div class="header">
-                <div class="header-content">
-                    <h1 data-i18n="main-title">Bulgarian Specialty Cafés</h1>
-                </div>
-                <p class="subtitle" data-i18n="main-subtitle">Discover the finest specialty coffee spots across Bulgaria</p>
-            </div>
-
-            <div id="mainMap" class="map-container"></div>
-            
-            <button id="resetMapBtn" class="reset-map-btn" data-i18n="reset-map">Reset Map</button>
-
-            <h2 class="section-title" data-i18n="explore-by-city">Explore by City</h2>
-
-            <div id="citiesGrid" class="cities-grid"></div>
-
-            <div class="info-box">
-                <img src="images/site-images/coffee.png" alt="Coffee">
-                <p data-i18n="info-text">Life is too demanding for mediocre coffee.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- City Page -->
-    <div id="cityPage" class="page hidden">
-        <div class="container">
-            <button id="backButton" class="back-button">
-                <svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+    <header class="nav" id="nav">
+        <div class="nav-inner">
+            <a href="#/" class="brand" aria-label="Home">
+                <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+                    <ellipse cx="16" cy="16" rx="9.5" ry="13" transform="rotate(28 16 16)" />
+                    <path d="M11.2 6.6c5.2 5.4 4.4 13.4 9.6 18.8" />
                 </svg>
-                Back to Home
-            </button>
+                <span data-i18n="brand">BG Specialty Coffee</span>
+            </a>
 
-            <div class="city-header">
-                <h1 id="cityName"></h1>
-            </div>
+            <a href="#/" class="nav-back" id="navBack" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                <span data-i18n="all-cities">All cities</span>
+            </a>
 
-            <div id="cityImageHeader" class="city-image-header"></div>
-
-            <div id="cityMap" class="map-container"></div>
-            
-            <button id="resetCityMapBtn" class="reset-map-btn" data-i18n="reset-map">Reset Map</button>
-
-            <h2 class="section-title" id="cityListTitle"></h2>
-
-            <div id="cafesGrid" class="cafes-grid"></div>
-
-            <div class="city-quote-box">
-                <img src="images/site-images/coffee-2.jpg" alt="Coffee">
-                <p data-i18n="city-quote">Coffee is simple. Excellence is not.</p>
+            <div class="segmented" role="group" aria-label="Language">
+                <button type="button" data-lang="en" aria-pressed="true">EN</button>
+                <button type="button" data-lang="bg" aria-pressed="false">BG</button>
+                <span class="segmented-thumb" aria-hidden="true"></span>
             </div>
         </div>
-    </div>
+    </header>
 
-    <!-- Cafe Detail Modal -->
-    <div id="cafeModal" class="modal hidden">
-        <div class="modal-overlay"></div>
-        <div class="modal-content">
-            <button class="modal-close-btn" id="modalCloseBtn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-            </button>
-            <img id="modalImage" class="modal-image" alt="">
-            <div class="modal-body">
-                <h2 id="modalName"></h2>
-                <div class="modal-details">
-                    <div class="modal-detail">
-                        <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                            <circle cx="12" cy="10" r="3"></circle>
-                        </svg>
-                        <div>
-                            <p class="detail-label">Address</p>
-                            <p id="modalAddress" class="detail-text"></p>
-                        </div>
-                    </div>
-                    <div class="modal-detail">
-                        <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                        <div>
-                            <p class="detail-label">Hours</p>
-                            <p id="modalHours" class="detail-text"></p>
-                        </div>
-                    </div>
+    <main id="main">
+        <!-- Home -->
+        <div class="view" id="homeView">
+            <section class="hero">
+                <h1 class="hero-title">
+                    <span class="line"><span data-i18n="hero-1">Good coffee,</span></span>
+                    <span class="line"><span data-i18n="hero-2">all over Bulgaria.</span></span>
+                </h1>
+                <p class="hero-sub" id="heroSub"></p>
+            </section>
+
+            <section class="map-stage" aria-label="Map of all cafés">
+                <div class="map-frame">
+                    <div id="mainMap" class="map"></div>
+                    <button type="button" class="map-btn" id="resetMainMap" data-i18n="show-all">Show all</button>
                 </div>
-                <button id="closeModal" class="close-button">Close</button>
+            </section>
+
+            <section class="wrap cities" id="cities">
+                <div class="section-head">
+                    <h2 data-i18n="explore">Explore by city</h2>
+                    <label class="search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+                        <input type="search" id="search" autocomplete="off" spellcheck="false"
+                               data-i18n-placeholder="search" placeholder="Search cafés, streets or cities"
+                               aria-label="Search cafés, streets or cities">
+                    </label>
+                </div>
+
+                <div id="cityGrid" class="city-grid"></div>
+                <div id="searchResults" class="search-results" hidden aria-live="polite"></div>
+            </section>
+
+            <footer class="closing wrap">
+                <p class="closing-quote" data-i18n="quote-home">Life is too demanding for mediocre coffee.</p>
+            </footer>
+        </div>
+
+        <!-- City -->
+        <div class="view" id="cityView" hidden>
+            <section class="city-hero">
+                <img id="cityHeroImg" class="city-hero-img" alt="" fetchpriority="high">
+                <div class="city-hero-text wrap">
+                    <h1 id="cityName"></h1>
+                    <p id="cityCount"></p>
+                </div>
+            </section>
+
+            <section class="wrap city-body">
+                <div class="map-frame map-frame--city">
+                    <div id="cityMap" class="map"></div>
+                    <button type="button" class="map-btn" id="resetCityMap" data-i18n="show-all">Show all</button>
+                </div>
+
+                <h2 class="city-list-title" id="cityListTitle"></h2>
+                <div id="cafeGrid" class="cafe-grid"></div>
+            </section>
+
+            <footer class="closing wrap">
+                <p class="closing-quote" data-i18n="quote-city">Coffee is simple. Excellence is not.</p>
+            </footer>
+        </div>
+    </main>
+
+    <footer class="site-footer wrap">
+        <p>
+            <a href="https://github.com/Cyb3r-Pony/bg-specialty-coffee/issues" target="_blank" rel="noopener" data-i18n="suggest">Know a café we missed? Suggest it on GitHub.</a>
+        </p>
+        <p class="muted">© <span id="year"></span> BG Specialty Coffee · <span data-i18n="map-credit">Map data © OpenStreetMap contributors, tiles © CARTO</span></p>
+    </footer>
+
+    <!-- Café detail sheet -->
+    <dialog id="cafeSheet" class="sheet" aria-labelledby="sheetName">
+        <div class="sheet-media">
+            <img id="sheetImg" alt="">
+            <button type="button" class="sheet-close" id="sheetClose" data-i18n-aria="close" aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+        </div>
+        <div class="sheet-body">
+            <p class="sheet-city" id="sheetCity"></p>
+            <h2 id="sheetName"></h2>
+            <dl class="sheet-facts">
+                <div>
+                    <dt data-i18n="address">Address</dt>
+                    <dd id="sheetAddress"></dd>
+                </div>
+                <div id="sheetHoursRow">
+                    <dt data-i18n="hours">Hours</dt>
+                    <dd id="sheetHours"></dd>
+                </div>
+            </dl>
+            <div class="sheet-actions">
+                <a id="sheetDirections" class="btn btn-primary" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
+                <a id="sheetApple" class="btn btn-secondary" target="_blank" rel="noopener" data-i18n="apple-maps">Open in Apple Maps</a>
+                <button type="button" id="sheetShare" class="btn btn-ghost" data-i18n="share">Share</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="data.js"></script>
-    <script src="app.js"></script>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <noscript>
+        <p class="wrap">This site needs JavaScript to show the café map and list.</p>
+    </noscript>
 </body>
 </html>
