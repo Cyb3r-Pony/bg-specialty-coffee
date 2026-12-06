@@ -62,6 +62,8 @@
             'copied': 'Link copied',
             'copy-failed': 'Couldn’t copy. Copy the address from the address bar.',
             'map-failed': 'The map couldn’t load. Check your connection and reload the page.',
+            'map-hint': 'Use two fingers to move the map',
+            'to-top': 'Back to top',
             'close': 'Close',
             'quote-home': 'Life is too demanding for mediocre coffee.',
             'quote-city': 'Coffee is simple. Excellence is not.',
@@ -91,6 +93,8 @@
             'copied': 'Връзката е копирана',
             'copy-failed': 'Не успяхме да копираме. Копирай адреса от адресната лента.',
             'map-failed': 'Картата не се зареди. Провери връзката и презареди страницата.',
+            'map-hint': 'Използвай два пръста, за да местиш картата',
+            'to-top': 'Към началото',
             'close': 'Затвори',
             'quote-home': 'Животът е твърде взискателен за посредствено кафе.',
             'quote-city': 'Кафето е просто. Съвършенството не е.',
@@ -109,6 +113,12 @@
     })[c]);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarsePointer = window.matchMedia('(pointer: coarse)');   // phones, tablets
+    const canHover = window.matchMedia('(hover: hover)');
+
+    function scrollToTop() {
+        window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    }
 
     const storage = {
         get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -138,6 +148,7 @@
         cityKey: null,
         homeScroll: 0,
         sheetFromApp: false,
+        sheetOverHome: false,  // café opened from the home page's map or search
         cafes: []            // flat list: { ...cafe, cityKey, index }
     };
 
@@ -197,27 +208,78 @@
             icon,
             title: cafe.name,
             alt: cafe.name,
-            riseOnHover: true,
+            riseOnHover: canHover.matches,
             keyboard: true
         }).addTo(map);
+        map.cafeMarkers.push(marker);
 
-        marker.bindTooltip(escapeHtml(cafe.name), {
-            direction: 'top',
-            offset: [0, -10],
-            className: 'pin-tip'
+        // Name labels on hover only: on touch screens a tap would flash the
+        // label just before the café opens.
+        if (canHover.matches) {
+            marker.bindTooltip(escapeHtml(cafe.name), {
+                direction: 'top',
+                offset: [0, -10],
+                className: 'pin-tip'
+            });
+        }
+
+        marker.on('click', () => {
+            // A finger covers several pins where cafés are close together
+            // (central Sofia at country zoom): zoom in first so the person
+            // can pick the café they actually meant.
+            if (coarsePointer.matches && zoomIntoCrowd(map, marker)) return;
+            navigate(cafeHref(cafe), true);
         });
-        marker.on('click', () => navigate(cafeHref(cafe), true));
         return marker;
     }
 
+    const CROWD_RADIUS = 30; // px: roughly a fingertip
+
+    function zoomIntoCrowd(map, marker) {
+        if (map.getZoom() >= 16) return false;
+        const here = map.latLngToContainerPoint(marker.getLatLng());
+        const near = map.cafeMarkers.filter((m) => m !== marker &&
+            map.latLngToContainerPoint(m.getLatLng()).distanceTo(here) < CROWD_RADIUS);
+        if (!near.length) return false;
+        const bounds = window.L.latLngBounds([marker.getLatLng(), ...near.map((m) => m.getLatLng())]);
+        map.flyToBounds(bounds.pad(0.5), {
+            maxZoom: 16,
+            padding: [40, 40],
+            duration: reducedMotion.matches ? 0 : 0.6
+        });
+        return true;
+    }
+
+    // On touch screens one finger scrolls the page; two fingers move the map
+    function addTouchHint(map, el) {
+        const hint = document.createElement('p');
+        hint.className = 'map-hint';
+        hint.setAttribute('aria-hidden', 'true');
+        el.parentElement.appendChild(hint);
+        let timer = 0;
+        el.addEventListener('touchmove', (e) => {
+            if (e.touches.length !== 1) { hint.classList.remove('is-visible'); return; }
+            hint.textContent = t('map-hint');
+            hint.classList.add('is-visible');
+            clearTimeout(timer);
+            timer = setTimeout(() => hint.classList.remove('is-visible'), 1400);
+        }, { passive: true });
+        map.on('unload', () => hint.remove());
+    }
+
     function createMap(L, el) {
+        const touch = coarsePointer.matches;
         const map = L.map(el, {
             zoomControl: true,
             scrollWheelZoom: false,     // don't hijack page scrolling
+            dragging: !touch,           // touch: two-finger pinch moves and zooms
+            tap: false,
             attributionControl: true,
             zoomSnap: 0.25
         });
+        map.cafeMarkers = [];
         map.attributionControl.setPrefix(false);
+        if (touch) addTouchHint(map, el);
         // Enable wheel zoom only once the person clicks into the map
         map.on('focus click', () => map.scrollWheelZoom.enable());
         map.on('blur mouseout', () => map.scrollWheelZoom.disable());
@@ -305,6 +367,7 @@
             el.setAttribute('aria-label', el.placeholder);
         });
         $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+        $$('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
 
         $('#heroSub').innerHTML = t('hero-sub', {
             cafes: state.cafes.length,
@@ -357,9 +420,7 @@
     function renderCity(cityKey) {
         const city = cafesData[cityKey];
         const name = cityLabel(city);
-        const img = $('#cityHeroImg');
-        const src = cityImage(cityKey, false);
-        if (img.getAttribute('src') !== src) img.src = src;
+        setCityHero(cityKey);
 
         $('#cityName').textContent = name;
         $('#cityCount').textContent = countLabel(city.cafes.length);
@@ -370,10 +431,27 @@
             .join('');
     }
 
+    // Never show the previous city's photo: start with the small tile image
+    // (already loaded on the home page, and what the view transition morphs
+    // from), then swap in the full-size photo once it has decoded.
+    function setCityHero(cityKey) {
+        const img = $('#cityHeroImg');
+        if (img.dataset.city === cityKey) return;
+        img.dataset.city = cityKey;
+        const large = cityImage(cityKey, false);
+        if (img.getAttribute('src') === large) return; // pre-rendered page
+        img.src = cityImage(cityKey, true);
+        const full = new Image();
+        full.src = large;
+        full.decode().then(() => {
+            if (img.dataset.city === cityKey) img.src = large;
+        }).catch(() => { /* keep the small image */ });
+    }
+
     function updateTitle() {
         const { cityKey, cafeSlug } = parsePath();
         let title;
-        if (state.view === 'city' && cafesData[cityKey]) {
+        if (cafesData[cityKey] && (state.view === 'city' || cafeSlug)) {
             const cityCafes = state.cafes.filter((c) => c.cityKey === cityKey);
             const cafe = cafeSlug ? findCafe(cityKey, cafeSlug) : null;
             title = pageTitle({ lang: state.lang, city: cityLabel(cafesData[cityKey]), cafes: cityCafes, cafe });
@@ -390,14 +468,35 @@
     // ---------- Café sheet ----------
 
     const sheet = $('#cafeSheet');
+    const sheetMedia = $('.sheet-media');
+    const sheetImg = $('#sheetImg');
+    sheetImg.addEventListener('load', () => sheetMedia.classList.remove('is-loading'));
+    sheetImg.addEventListener('error', () => {
+        // The fallback handler may have swapped in the original photo; stop
+        // waiting only when there is nothing left loading.
+        setTimeout(() => {
+            if (sheetImg.complete && !sheetImg.dataset.fallback) {
+                // Neither the optimised nor the original photo exists
+                sheetMedia.classList.remove('is-loading');
+                sheetMedia.classList.add('is-missing');
+            }
+        }, 0);
+    });
 
     function fillSheet(cafe) {
         const city = cafesData[cafe.cityKey];
         const { lat, lng } = cafe.coords;
 
         const img = $('#sheetImg');
-        img.dataset.fallback = originalImage(cafe.image);
-        img.src = optimisedImage(cafe.image);
+        const src = optimisedImage(cafe.image);
+        if (img.getAttribute('src') !== src) {
+            // Hide the old photo until the new one has loaded
+            sheetMedia.classList.add('is-loading');
+            sheetMedia.classList.remove('is-missing');
+            img.dataset.fallback = originalImage(cafe.image);
+            img.src = src;
+            if (img.complete && img.naturalWidth) sheetMedia.classList.remove('is-loading');
+        }
         img.alt = cafe.name;
 
         $('#sheetCity').textContent = cityLabel(city);
@@ -418,6 +517,7 @@
         clearTimeout(closeTimer);
         sheet.removeEventListener('animationend', onCloseAnimationEnd);
         sheet.classList.remove('is-closing');
+        sheet.style.removeProperty('--drag-y');
         if (sheet.open) sheet.close();
     }
 
@@ -435,6 +535,9 @@
         fillSheet(cafe);
         resetShareButton();
         if (!sheet.open) {
+            sheet.style.removeProperty('--drag-y');
+            sheet.style.transform = '';
+            sheet.style.transition = '';
             sheet.showModal();
             sheet.scrollTop = 0;
         }
@@ -453,12 +556,57 @@
         if (state.sheetFromApp) {
             history.back();
         } else {
-            history.replaceState(null, '', cityPath(state.cityKey));
+            history.replaceState(null, '', state.sheetOverHome ? '/' : cityPath(parsePath().cityKey));
             route();
         }
     }
 
     sheet.addEventListener('cancel', (e) => { e.preventDefault(); dismissSheet(); });
+
+    // Swipe down to close, on phones where the café opens as a bottom sheet
+    const bottomSheet = window.matchMedia('(max-width: 640px)');
+    let drag = null;
+
+    sheet.addEventListener('touchstart', (e) => {
+        if (!sheet.open || !bottomSheet.matches || e.touches.length !== 1 || sheet.scrollTop > 0 ||
+            sheet.classList.contains('is-closing')) { drag = null; return; }
+        drag = { y0: e.touches[0].clientY, t0: performance.now(), dy: 0, active: false };
+    }, { passive: true });
+
+    sheet.addEventListener('touchmove', (e) => {
+        if (!drag) return;
+        const dy = e.touches[0].clientY - drag.y0;
+        if (!drag.active) {
+            if (dy < -4 || sheet.scrollTop > 0) { drag = null; return; } // scrolling the content
+            if (dy < 8) return;                                         // still a tap
+            drag.active = true;
+            sheet.style.transition = 'none';
+        }
+        e.preventDefault();
+        drag.dy = Math.max(0, dy - 8);
+        sheet.style.transform = `translateY(${drag.dy}px)`;
+    }, { passive: false });
+
+    function endDrag() {
+        if (!drag) return;
+        const { dy, t0, active } = drag;
+        drag = null;
+        if (!active) return;
+        const fast = dy / Math.max(1, performance.now() - t0) > 0.5;
+        if (dy > 120 || (fast && dy > 40)) {
+            // The close animation continues from where the finger let go
+            sheet.style.setProperty('--drag-y', `${dy}px`);
+            sheet.style.transition = '';
+            sheet.style.transform = '';
+            dismissSheet();
+        } else {
+            sheet.style.transition = 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)';
+            sheet.style.transform = '';
+            sheet.addEventListener('transitionend', () => { sheet.style.transition = ''; }, { once: true });
+        }
+    }
+    sheet.addEventListener('touchend', endDrag);
+    sheet.addEventListener('touchcancel', endDrag);
     sheet.addEventListener('click', (e) => { if (e.target === sheet) dismissSheet(); });
     $('#sheetClose').addEventListener('click', dismissSheet);
 
@@ -585,8 +733,16 @@
 
     function route() {
         const next = parsePath();
-        const viewChanges = next.view !== state.view || next.cityKey !== state.cityKey;
         const firstRender = state.view === null;
+
+        // A café chosen on the home page (map pin or search result) opens
+        // right there, over the map, instead of first switching to its city
+        // page underneath. Closing it returns to exactly where you were.
+        if (next.cafeSlug === null) state.sheetOverHome = false;
+        else if (state.view === 'home') state.sheetOverHome = true;
+
+        const viewChanges = !state.sheetOverHome &&
+            (next.view !== state.view || next.cityKey !== state.cityKey);
 
         // A café sheet only makes sense on its city page
         if (next.cafeSlug === null) closeSheetUi();
@@ -660,7 +816,33 @@
         const href = link.getAttribute('href');
         if (!href || !href.startsWith('/')) return;
         e.preventDefault();
+
+        // The site title always means "top of the home page"
+        if (link.classList.contains('brand')) {
+            state.homeScroll = 0;
+            if (location.pathname === '/') { scrollToTop(); return; }
+        }
         navigate(href, true);
+    });
+
+    // ---------- Back to top ----------
+
+    const toTop = $('#toTop');
+    let toTopTicking = false;
+    function updateToTop() {
+        toTopTicking = false;
+        const show = window.scrollY > window.innerHeight * 0.9;
+        toTop.classList.toggle('is-visible', show);
+        toTop.tabIndex = show ? 0 : -1;
+        toTop.setAttribute('aria-hidden', String(!show));
+    }
+    window.addEventListener('scroll', () => {
+        if (!toTopTicking) { toTopTicking = true; requestAnimationFrame(updateToTop); }
+    }, { passive: true });
+    toTop.addEventListener('click', () => {
+        scrollToTop();
+        // Hand keyboard focus to the top of the page rather than a hidden button
+        $('.brand').focus({ preventScroll: true });
     });
 
     window.addEventListener('popstate', () => {
@@ -738,6 +920,7 @@
         renderAll();
         initMainMap();
         route();
+        updateToTop();
     }
 
     init();

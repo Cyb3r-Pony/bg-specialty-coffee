@@ -72,6 +72,7 @@ body {
 
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
+a, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button { font: inherit; color: inherit; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 
@@ -276,6 +277,7 @@ body.is-city .brand span { display: none; }
 .map-frame {
     position: relative;
     height: min(72vh, 680px);
+    height: min(72svh, 680px);
     min-height: 380px;
     border-radius: 28px;
     overflow: hidden;
@@ -303,6 +305,7 @@ body.is-city .brand span { display: none; }
 
 .map-frame--city {
     height: min(56vh, 520px);
+    height: min(56svh, 520px);
     min-height: 320px;
     border-radius: 22px;
     box-shadow: var(--shadow-md);
@@ -370,7 +373,20 @@ body.is-city .brand span { display: none; }
 }
 
 /* Café pins */
-.pin-wrap { background: none; border: 0; }
+.pin-wrap {
+    display: grid;
+    place-items: center;
+    background: none;
+    border: 0;
+}
+@media (pointer: coarse) {
+    /* A 32px target around the 16px dot (iconSize stays 22 in JS for desktop) */
+    .pin-wrap::before {
+        content: "";
+        position: absolute;
+        inset: -5px;
+    }
+}
 .pin {
     display: block;
     width: 16px;
@@ -490,7 +506,9 @@ body.is-city .brand span { display: none; }
     z-index: -1;
     background: linear-gradient(to top, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.12) 45%, rgba(0, 0, 0, 0) 70%);
 }
-.city-tile:hover img { transform: scale(1.05); }
+@media (hover: hover) {
+    .city-tile:hover img { transform: scale(1.05); }
+}
 .city-tile:active { transform: scale(0.985); transition: transform 0.2s var(--ease); }
 
 .city-tile-text {
@@ -533,9 +551,11 @@ body.is-city .brand span { display: none; }
     box-shadow: 0 0 0 1px var(--hair);
     transition: transform 0.45s var(--spring), box-shadow 0.45s var(--ease);
 }
-.cafe-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 0 0 1px var(--hair), var(--shadow-md);
+@media (hover: hover) {
+    .cafe-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 0 0 1px var(--hair), var(--shadow-md);
+    }
 }
 .cafe-card:active { transform: scale(0.985); }
 
@@ -581,6 +601,7 @@ body.is-city .brand span { display: none; }
 .city-hero {
     position: relative;
     height: clamp(320px, 58vh, 560px);
+    height: clamp(300px, 58svh, 560px);
     overflow: hidden;
     background: var(--surface-2);
     color: #fff;
@@ -699,7 +720,25 @@ body.is-city .brand span { display: none; }
         padding-bottom: env(safe-area-inset-bottom);
     }
     @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
-    @keyframes sheet-out { to { transform: translateY(100%); } }
+    @keyframes sheet-out {
+        from { transform: translateY(var(--drag-y, 0px)); }
+        to { transform: translateY(100%); }
+    }
+
+    .sheet .sheet-grabber {
+        display: block;
+        position: absolute;
+        z-index: 1;
+        top: 8px;
+        left: 50%;
+        width: 40px;
+        height: 5px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.85);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+        transform: translateX(-50%);
+    }
+    .sheet-body { padding: 20px 20px 24px; }
 }
 
 .sheet-media {
@@ -711,7 +750,13 @@ body.is-city .brand span { display: none; }
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transition: opacity 0.3s var(--ease);
 }
+/* Until the café's own photo has loaded, show nothing rather than the last one */
+.sheet-media.is-loading img { opacity: 0; transition: none; }
+.sheet-media.is-missing img { visibility: hidden; }
+
+.sheet-grabber { display: none; }
 
 .sheet-close {
     position: absolute;
@@ -787,6 +832,64 @@ body.is-city .brand span { display: none; }
 .btn-ghost:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .btn-ghost.is-done { color: var(--text); background: var(--surface-2); }
 
+/* "Use two fingers" hint on touch screens */
+.map-hint {
+    position: absolute;
+    z-index: 600;
+    left: 50%;
+    bottom: 22px;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 8px);
+    transition: opacity 0.25s var(--ease), transform 0.35s var(--spring);
+}
+.map-hint.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* Back to top */
+.to-top {
+    position: fixed;
+    z-index: 40;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--glass);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 0 0 0.5px var(--hair), 0 8px 24px rgba(0, 0, 0, 0.18);
+    color: var(--text);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(12px) scale(0.9);
+    transition: opacity 0.25s var(--ease), transform 0.4s var(--spring), visibility 0s linear 0.4s;
+}
+.to-top.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.25s var(--ease), transform 0.4s var(--spring), visibility 0s;
+}
+.to-top:active { transform: scale(0.92); }
+.to-top svg {
+    width: 20px; height: 20px;
+    fill: none; stroke: currentColor; stroke-width: 2.4;
+    stroke-linecap: round; stroke-linejoin: round;
+}
+
 /* Shown inside the map frame if Leaflet can't load */
 .map-error {
     position: absolute;
@@ -798,6 +901,60 @@ body.is-city .brand span { display: none; }
     text-align: center;
     color: var(--text-2);
     font-size: 15px;
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 600px) {
+    .hero { padding-top: 56px; padding-bottom: 32px; }
+    .hero-sub { margin-top: 16px; }
+
+    .map-frame {
+        height: min(62vh, 520px);
+        height: min(62svh, 520px);
+        min-height: 340px;
+        border-radius: 22px;
+    }
+    @keyframes settle {
+        from { transform: scale(0.94); border-radius: 30px; }
+        to { transform: scale(1); border-radius: 22px; }
+    }
+    .map-frame--city { height: min(48svh, 420px); min-height: 280px; }
+    .map-btn { top: 10px; right: 10px; padding: 7px 14px; font-size: 13px; }
+    .leaflet-control-zoom.leaflet-bar { margin: 10px 0 0 10px !important; }
+
+    .cities { padding-top: 64px; }
+    .section-head { margin-bottom: 20px; gap: 16px; }
+    .search { flex: 1 1 100%; }
+
+    /* Two columns of city tiles instead of one very long column */
+    .city-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .city-tile { aspect-ratio: 3 / 4; border-radius: 18px; }
+    .city-tile--feature { grid-column: span 2; aspect-ratio: 16 / 10; }
+    .city-tile-text { left: 14px; right: 14px; bottom: 12px; }
+    .city-tile-name { font-size: 19px; }
+    .city-tile--feature .city-tile-name { font-size: 28px; }
+    .city-tile-count { font-size: 13px; margin-top: 2px; }
+
+    /* Cafés as compact rows: photo left, details right */
+    .cafe-grid,
+    .search-results { grid-template-columns: 1fr; gap: 10px; }
+    .cafe-card {
+        display: grid;
+        grid-template-columns: 96px 1fr;
+        align-items: center;
+        gap: 14px;
+        padding: 8px;
+        border-radius: 16px;
+    }
+    .cafe-card-media { aspect-ratio: 1; border-radius: 11px; }
+    .cafe-card-body { padding: 0 6px 0 0; }
+    .cafe-card-name { font-size: 17px; }
+    .cafe-card-address { font-size: 14px; margin-top: 2px; }
+    .cafe-card:active { transform: scale(0.98); background: var(--surface-2); }
+
+    .city-list-title { margin: 48px 0 20px; }
+    .closing { padding-block: 88px 56px; }
 }
 
 /* ---------- View transitions (home <-> city) ---------- */
